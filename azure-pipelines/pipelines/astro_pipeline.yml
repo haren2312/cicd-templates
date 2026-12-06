@@ -250,6 +250,8 @@ stages:
             insecureRegistryUrl: ${{ parameters.insecureRegistryUrl }}
             buildArgs: ${{ parameters.dockerBuildArgs }}
             containerRegistry: ${{ parameters.containerRegistry }}
+            ddProduct: ${{ iif(parameters.enableSecurityScan, parameters.ddProduct, '') }}
+            securityScanBranch: ${{ parameters.securityScanBranch }}
 
   - ${{ if ne(parameters.deployMode, 'none') }}:
     - stage: Deploy

@@ -342,8 +342,14 @@ Pipeline maison : ajouter la ressource `templates` puis un stage
       - template: /azure-pipelines/jobs/security_scan.yml@templates
         parameters:
           ddProduct: MonRepo
-          scanImages: ghcr.io/org/monrepo:$(Build.BuildId)   # optionnel, images construites dans ce job
 ```
+
+Images : chaque job ADO tourne sur un agent neuf, le job `security_scan` ne voit donc pas les images
+construites ailleurs. Les jobs `docker_build_push_insecure*.yml` les analysent eux-mêmes quand
+`ddProduct` leur est passé (automatique dans astro et dotnetcore avec `enableSecurityScan: true`) ;
+un pipeline maison appelle `/azure-pipelines/steps/security_scan_images.yml@templates` après son
+`docker build`, avec le groupe de variables `defectdojo` et le checkout de cicd-templates
+dans `$(Agent.BuildDirectory)/cicd-templates`.
 
 GitHub Actions : secrets `DD_URL` et `DD_API_TOKEN`, puis
 

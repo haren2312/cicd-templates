@@ -36,6 +36,19 @@ parameters:
     displayName: Service connection Docker Registry pour le login avant push (vide = sans login)
     type: string
     default: ''
+  # Analyse Trivy des images construites (opt-in) : vide = job inchangé.
+  - name: ddProduct
+    displayName: Produit DefectDojo pour l'analyse des images (vide = pas d'analyse)
+    type: string
+    default: ''
+  - name: securityScanBranch
+    displayName: Seule branche dont les résultats sont envoyés à DefectDojo
+    type: string
+    default: 'master'
+  - name: templatesRepository
+    displayName: Alias de la ressource repository cicd-templates (analyse des images)
+    type: string
+    default: 'templates'
 
 # CLI-direct docker build/push, for an in-cluster/self-hosted registry with no
 # Azure DevOps service connection (Docker@2's containerRegistry parameter
@@ -49,8 +62,17 @@ jobs:
     pool:
       name: ${{ parameters.poolName }}
     variables:
-      image: '${{ parameters.registry }}/${{ parameters.imageName }}'
+      - name: image
+        value: '${{ parameters.registry }}/${{ parameters.imageName }}'
+      - ${{ if ne(parameters.ddProduct, '') }}:
+        - group: defectdojo
     steps:
+      - ${{ if ne(parameters.ddProduct, '') }}:
+        # Checkout explicite : self reste dans s/ comme avant, cicd-templates hors du contexte de build.
+        - checkout: self
+          path: s
+        - checkout: ${{ parameters.templatesRepository }}
+          path: cicd-templates
       - download: current
         artifact: drop
       - bash: cp -rf $(Pipeline.Workspace)/drop/* ./
@@ -105,6 +127,13 @@ jobs:
             docker push "$(image):latest"
           fi
         displayName: 'docker push (:${{ parameters.projectVersion }})'
+
+      - ${{ if ne(parameters.ddProduct, '') }}:
+        - template: ../steps/security_scan_images.yml
+          parameters:
+            ddProduct: ${{ parameters.ddProduct }}
+            images: $(image):${{ parameters.projectVersion }}
+            defaultBranch: ${{ parameters.securityScanBranch }}
 
       - ${{ if ne(parameters.containerRegistry, '') }}:
         - task: Docker@2

@@ -1,0 +1,36 @@
+# Analyse Trivy des images construites dans le job courant (déjà dans le démon Docker local),
+# rapports envoyés à DefectDojo. Prérequis dans le job : groupe de variables DefectDojo et
+# checkout de cicd-templates dans $(Agent.BuildDirectory)/cicd-templates (hors du contexte de build).
+# Non bloquant : continueOnError et scan.sh sort toujours 0.
+parameters:
+  - name: ddProduct
+    type: string
+  - name: images
+    displayName: Images à analyser, séparées par des espaces
+    type: string
+  - name: defaultBranch
+    type: string
+    default: 'master'
+
+steps:
+  - script: bash "$(Agent.BuildDirectory)/cicd-templates/security/install-tools.sh" "$(Agent.TempDirectory)/security-tools"
+    displayName: Installation de Trivy et Semgrep
+    continueOnError: true
+
+  - script: |
+      export PATH="$(Agent.TempDirectory)/security-tools:$PATH"
+      DD_UPLOAD=false
+      if [ "$(Build.Reason)" != "PullRequest" ] && [ "$(Build.SourceBranch)" = "refs/heads/${{ parameters.defaultBranch }}" ]; then
+        DD_UPLOAD=true
+      fi
+      export DD_UPLOAD
+      # Images seules ("" : pas d'analyse du code, faite par le job security_scan).
+      bash "$(Agent.BuildDirectory)/cicd-templates/security/scan.sh" ""
+    displayName: Analyse Trivy des images et envoi à DefectDojo
+    continueOnError: true
+    env:
+      DD_URL: $(DD_URL)
+      DD_API_TOKEN: $(DD_API_TOKEN)
+      DD_PRODUCT: ${{ parameters.ddProduct }}
+      SCAN_IMAGES: ${{ parameters.images }}
+      SCAN_OUTPUT_DIR: $(Build.ArtifactStagingDirectory)/security-reports-images

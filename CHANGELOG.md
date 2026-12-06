@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - analyse de sécurité Trivy + Semgrep envoyée à DefectDojo : `security/scan.sh`, job `azure-pipelines/jobs/security_scan.yml`, action `github-actions/actions/security-scan` ; paramètre `enableSecurityScan` (défaut `false`) dans les pipelines astro et dotnetcore. Snyk (`enableSecurityChecks`) inchangé pendant la période de comparaison.
+- analyse Trivy des images construites par `docker_build_push_insecure*.yml` quand `ddProduct` est renseigné (steps `security_scan_images.yml`) ; mode « images seules » de `scan.sh` (dossier source vide), qui ne touche pas aux tests du code.
 
 ## [1.4.0] - 2026-11-06
 

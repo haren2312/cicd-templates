@@ -2,7 +2,7 @@
 # Analyse de sécurité : Trivy (dépendances, secrets, configuration, images) et Semgrep (code),
 # puis envoi des rapports à DefectDojo par reimport-scan. Ne fait jamais échouer le build.
 #
-# Usage : scan.sh <dossier-source>
+# Usage : scan.sh <dossier-source>   (dossier vide "" : images seules, sans analyse du code)
 # Environnement :
 #   DD_URL, DD_API_TOKEN, DD_PRODUCT  DefectDojo (le produit doit exister, avec son engagement)
 #   DD_ENGAGEMENT                     engagement (défaut : ci)
@@ -15,7 +15,8 @@
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-SRC=${1:?usage: scan.sh <dossier-source>}
+[ $# -ge 1 ] || { echo "usage: scan.sh <dossier-source>" >&2; exit 2; }
+SRC=$1
 OUT=${SCAN_OUTPUT_DIR:-./security-reports}
 ENGAGEMENT=${DD_ENGAGEMENT:-ci}
 mkdir -p "$OUT"
@@ -57,12 +58,16 @@ trivy_report() {
   upload "$OUT/$name-sans-correctif.json" "Trivy Scan" "$name-sans-correctif" false component_name
 }
 
-trivy_report trivy-fs fs --scanners vuln,secret,misconfig "$SRC"
+# Sans dossier source (job de build d'images), ne rien envoyer pour le code : un rapport vide
+# fermerait les failles trouvées par le job d'analyse du code.
+if [ -n "$SRC" ]; then
+  trivy_report trivy-fs fs --scanners vuln,secret,misconfig "$SRC"
 
-if semgrep scan --config p/default --metrics off --json --output "$OUT/semgrep.json" "$SRC"; then
-  upload "$OUT/semgrep.json" "Semgrep JSON Report" semgrep true
-else
-  warn "Semgrep en échec : rapport non envoyé"
+  if semgrep scan --config p/default --metrics off --json --output "$OUT/semgrep.json" "$SRC"; then
+    upload "$OUT/semgrep.json" "Semgrep JSON Report" semgrep true
+  else
+    warn "Semgrep en échec : rapport non envoyé"
+  fi
 fi
 
 for image in ${SCAN_IMAGES:-}; do

@@ -14,7 +14,7 @@ run() {
   RUN_DIR=$(mktemp -d); RUN_LOG="$RUN_DIR/curl.log"; : > "$RUN_LOG"
   RUN_OUT=$(cd "$RUN_DIR" && env PATH="$HERE/fakes:$PATH" FAKE_FIXTURES="$HERE/fixtures/$fx" FAKE_CURL_LOG="$RUN_LOG" \
     DD_URL=https://dd.example.test DD_API_TOKEN=secret-xyz DD_PRODUCT=demo DD_UPLOAD=true "$@" \
-    bash "$SCAN" "$RUN_DIR" 2>&1); RUN_RC=$?
+    bash "$SCAN" "${RUN_SRC-$RUN_DIR}" 2>&1); RUN_RC=$?
 }
 calls() { grep -c . "$RUN_LOG"; }
 # call_has <test_title> <motif...> : l'appel pour ce titre contient tous les motifs
@@ -48,6 +48,10 @@ run normal FAKE_TRIVY_FAIL=1
 run normal SCAN_IMAGES="ghcr.io/x/backend:1 ghcr.io/x/frontend@sha256:abc"
 call_has trivy-image-backend "verified=true" && call_has trivy-image-frontend "verified=true" && call_has trivy-image-backend-sans-correctif "verified=false" \
   && [ "$(calls)" = 7 ] && ok "one test title per image" || ko "one test title per image (got $(calls))"
+
+RUN_SRC="" run normal SCAN_IMAGES="ghcr.io/x/backend:1"
+[ "$RUN_RC" = 0 ] && [ "$(calls)" = 2 ] && ! grep -qE "test_title=(trivy-fs|semgrep)" "$RUN_LOG" \
+  && ok "images only leaves code tests untouched" || ko "images only leaves code tests untouched (got $(calls))"
 
 run normal
 ! grep -q "secret-xyz" <<<"$RUN_OUT" && ok "token never printed" || ko "token never printed"
