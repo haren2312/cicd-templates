@@ -32,6 +32,9 @@ jobs:
       - name: Run template validation
         run: python scripts/validate_templates.py
 
+      - name: Tests des scripts de scan de sécurité
+        run: python -m unittest discover -s security/tests -p 'test_*.py'
+
   validate-contracts:
     name: Validate template contracts
     runs-on: ubuntu-latest
