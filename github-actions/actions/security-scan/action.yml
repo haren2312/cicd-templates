@@ -1,0 +1,51 @@
+name: 'Analyse de sécurité (Trivy + Semgrep)'
+description: 'Analyse Trivy (dépendances, secrets, configuration, images) et Semgrep, rapports envoyés à DefectDojo. Non bloquant.'
+
+inputs:
+  dd-product:
+    description: 'Produit DefectDojo (doit exister, avec l''engagement)'
+    required: true
+  dd-engagement:
+    description: 'Engagement DefectDojo'
+    required: false
+    default: 'ci'
+  scan-images:
+    description: 'Images locales à analyser, séparées par des espaces'
+    required: false
+    default: ''
+  dd-url:
+    description: 'URL de DefectDojo (ex : secrets.DD_URL)'
+    required: true
+  dd-api-token:
+    description: 'Jeton d''API DefectDojo du compte CI (ex : secrets.DD_API_TOKEN)'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Installation de Trivy et Semgrep
+      shell: bash
+      run: bash "${{ github.action_path }}/../../../security/install-tools.sh" "${{ runner.temp }}/security-tools" || echo "::warning::Installation des outils de sécurité en échec"
+
+    - name: Analyse et envoi à DefectDojo
+      shell: bash
+      env:
+        DD_URL: ${{ inputs.dd-url }}
+        DD_API_TOKEN: ${{ inputs.dd-api-token }}
+        DD_PRODUCT: ${{ inputs.dd-product }}
+        DD_ENGAGEMENT: ${{ inputs.dd-engagement }}
+        SCAN_IMAGES: ${{ inputs.scan-images }}
+        SCAN_OUTPUT_DIR: ${{ runner.temp }}/security-reports
+        # Envoi seulement depuis un push sur la branche par défaut, jamais depuis une PR.
+        DD_UPLOAD: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      run: |
+        export PATH="${{ runner.temp }}/security-tools:$PATH"
+        bash "${{ github.action_path }}/../../../security/scan.sh" "${{ github.workspace }}"
+
+    - name: Publication des rapports de sécurité
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: security-reports
+        path: ${{ runner.temp }}/security-reports
+        if-no-files-found: ignore

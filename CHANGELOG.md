@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- analyse de sécurité Trivy + Semgrep envoyée à DefectDojo : `security/scan.sh`, job `azure-pipelines/jobs/security_scan.yml`, action `github-actions/actions/security-scan` ; paramètre `enableSecurityScan` (défaut `false`) dans les pipelines astro et dotnetcore. Snyk (`enableSecurityChecks`) inchangé pendant la période de comparaison.
+
 ## [1.4.0] - 2026-11-06
 
 ### Added
