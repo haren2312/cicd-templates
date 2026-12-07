@@ -25,7 +25,7 @@ call_has() {
 
 run normal
 [ "$(calls)" = 3 ] && ok "uploads three reports" || ko "uploads three reports (got $(calls))"
-call_has trivy-fs "scan_type=Trivy Scan" "verified=true" "group_by=component_name" "close_old_findings=true" "product_name=demo" "engagement_name=ci" "auto_create_context=false" \
+call_has trivy-fs "scan_type=Trivy Scan" "verified=true" "group_by=component_name" "close_old_findings=true" "product_name=demo" "engagement_name=ci" "auto_create_context=true" \
   && ok "trivy-fs fields" || ko "trivy-fs fields"
 call_has trivy-fs-sans-correctif "scan_type=Trivy Scan" "verified=false" && ok "trivy-fs-sans-correctif fields" || ko "trivy-fs-sans-correctif fields"
 call_has semgrep "scan_type=Semgrep JSON Report" "verified=true" && ok "semgrep fields" || ko "semgrep fields"

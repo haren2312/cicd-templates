@@ -10,6 +10,8 @@
 #   SCAN_IMAGES                       images locales à analyser, séparées par des espaces (optionnel)
 #   SCAN_OUTPUT_DIR                   dossier des rapports (défaut : ./security-reports)
 #
+# auto_create_context=true : le premier envoi crée le test (sinon « A test could not be found! ») ;
+# un produit inconnu est refusé (400), il n'est jamais créé.
 # Le reimport ferme dans DefectDojo les failles absentes du nouveau rapport : un rapport vide
 # est donc envoyé, mais jamais celui d'un outil en échec (il fermerait tout à tort).
 set -uo pipefail
@@ -36,7 +38,7 @@ upload() {
     -H @<(printf 'Authorization: Token %s\n' "$DD_API_TOKEN") \
     -F "file=@$file" -F "scan_type=$scan_type" -F "product_name=$DD_PRODUCT" -F "engagement_name=$ENGAGEMENT" \
     -F "test_title=$title" -F "active=true" -F "verified=$verified" -F "minimum_severity=Info" \
-    -F "close_old_findings=true" -F "auto_create_context=false" "${extra[@]}")
+    -F "close_old_findings=true" -F "auto_create_context=true" "${extra[@]}")
   case $code in
     2*) echo "Envoyé à DefectDojo : $title ($code)" ;;
     *)  warn "Envoi à DefectDojo en échec pour $title (HTTP ${code:-aucune réponse}) : voir $OUT/upload-$title.log" ;;
