@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- auto_create_context=true pour le premier envoi
+
+
 ## [1.5.0] - 2026-12-07
 
 ### Added
