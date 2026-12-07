@@ -159,6 +159,19 @@ parameters:
     type: string
     default: 'package.json'
 
+  - name: enableSecurityScan
+    displayName: Analyse de sécurité Trivy + Semgrep envoyée à DefectDojo (groupe de variables defectdojo requis)
+    type: boolean
+    default: false
+  - name: ddProduct
+    displayName: Produit DefectDojo (nom du repo dans DefectDojo)
+    type: string
+    default: ''
+  - name: securityScanBranch
+    displayName: Seule branche dont les résultats sont envoyés à DefectDojo
+    type: string
+    default: 'master'
+
 stages:
   - stage: Initialization
     jobs:
@@ -199,6 +212,16 @@ stages:
           parameters:
             targetFile: ${{ parameters.securityTargetFile }}
 
+  - ${{ if eq(parameters.enableSecurityScan, true) }}:
+    - stage: Security_Scan
+      dependsOn: Initialization
+      jobs:
+        - template: /azure-pipelines/jobs/security_scan.yml
+          parameters:
+            ddProduct: ${{ parameters.ddProduct }}
+            defaultBranch: ${{ parameters.securityScanBranch }}
+            pool: ${{ parameters.pool }}
+
   - stage: Docker_Build_And_Publish
     condition: and(succeeded(), eq(dependencies.Initialization.outputs['Versioning.gitflow.shouldDeploy'], 'true'))
     variables:
@@ -227,6 +250,8 @@ stages:
             insecureRegistryUrl: ${{ parameters.insecureRegistryUrl }}
             buildArgs: ${{ parameters.dockerBuildArgs }}
             containerRegistry: ${{ parameters.containerRegistry }}
+            ddProduct: ${{ iif(parameters.enableSecurityScan, parameters.ddProduct, '') }}
+            securityScanBranch: ${{ parameters.securityScanBranch }}
 
   - ${{ if ne(parameters.deployMode, 'none') }}:
     - stage: Deploy

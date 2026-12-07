@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Faux curl pour scan-test.sh : une ligne par appel dans $FAKE_CURL_LOG, répond $FAKE_CURL_STATUS.
+printf '%s\n' "$*" >> "$FAKE_CURL_LOG"
+printf '%s' "${FAKE_CURL_STATUS:-201}"

@@ -62,6 +62,19 @@ jobs:
           sonar-host-url: ${{ secrets.SONAR_HOST_URL }}
           sonar-token: ${{ secrets.SONAR_TOKEN }}
 
+  security-scan:
+    runs-on: ubuntu-latest
+    needs: initialisation
+    if: ${{ vars.ENABLE_SECURITY_SCAN == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Analyse de sécurité (Trivy + Semgrep → DefectDojo)
+        uses: jstrullu/cicd-templates/github-actions/actions/security-scan@master
+        with:
+          dd-product: ${{ vars.DD_PRODUCT }}
+          dd-url: ${{ secrets.DD_URL }}
+          dd-api-token: ${{ secrets.DD_API_TOKEN }}
+
   finalisation:
     runs-on: ubuntu-latest
     needs: [initialisation, build-and-typecheck]

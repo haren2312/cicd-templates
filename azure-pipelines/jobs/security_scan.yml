@@ -1,0 +1,79 @@
+# Analyse de sécurité Trivy + Semgrep, rapports envoyés à DefectDojo (security/scan.sh).
+# Utilisable seul depuis un pipeline maison :
+#   resources.repositories : - repository: templates (type: github, name: jstrullu/cicd-templates)
+#   - template: /azure-pipelines/jobs/security_scan.yml@templates
+#     parameters: { ddProduct: MonRepo }
+# Prérequis : groupe de variables `defectdojo` (DD_URL, DD_API_TOKEN secret) autorisé pour le pipeline.
+# Non bloquant : un échec de scan ou d'envoi laisse le build vert, avec un avertissement.
+parameters:
+  - name: ddProduct
+    displayName: Produit DefectDojo (doit exister, avec l'engagement)
+    type: string
+  - name: ddEngagement
+    displayName: Engagement DefectDojo
+    type: string
+    default: 'ci'
+  - name: scanImages
+    displayName: Images locales à analyser, séparées par des espaces
+    type: string
+    default: ''
+  - name: defaultBranch
+    displayName: Seule branche dont les résultats sont envoyés à DefectDojo
+    type: string
+    default: 'master'
+  - name: templatesRepository
+    displayName: Alias de la ressource repository cicd-templates
+    type: string
+    default: 'templates'
+  - name: variableGroup
+    displayName: Groupe de variables DefectDojo (DD_URL, DD_API_TOKEN)
+    type: string
+    default: 'defectdojo'
+  - name: pool
+    displayName: Pool d'agents
+    type: string
+    default: 'k8s-dotnet'
+
+jobs:
+  - job: Security_Scan
+    displayName: Analyse de sécurité (Trivy + Semgrep)
+    pool:
+      name: ${{ parameters.pool }}
+    timeoutInMinutes: 30
+    continueOnError: true
+    variables:
+      - group: ${{ parameters.variableGroup }}
+    steps:
+      - checkout: self
+        path: s/app
+      - checkout: ${{ parameters.templatesRepository }}
+        path: s/cicd-templates
+
+      - script: bash "$(Agent.BuildDirectory)/s/cicd-templates/security/install-tools.sh" "$(Agent.TempDirectory)/security-tools"
+        displayName: Installation de Trivy et Semgrep
+        continueOnError: true
+
+      - script: |
+          export PATH="$(Agent.TempDirectory)/security-tools:$PATH"
+          DD_UPLOAD=false
+          if [ "$(Build.Reason)" != "PullRequest" ] && [ "$(Build.SourceBranch)" = "refs/heads/${{ parameters.defaultBranch }}" ]; then
+            DD_UPLOAD=true
+          fi
+          export DD_UPLOAD
+          bash "$(Agent.BuildDirectory)/s/cicd-templates/security/scan.sh" "$(Agent.BuildDirectory)/s/app"
+        displayName: Analyse et envoi à DefectDojo
+        env:
+          DD_URL: $(DD_URL)
+          DD_API_TOKEN: $(DD_API_TOKEN)
+          DD_PRODUCT: ${{ parameters.ddProduct }}
+          DD_ENGAGEMENT: ${{ parameters.ddEngagement }}
+          SCAN_IMAGES: ${{ parameters.scanImages }}
+          SCAN_OUTPUT_DIR: $(Build.ArtifactStagingDirectory)/security-reports
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publication des rapports de sécurité
+        condition: always()
+        continueOnError: true
+        inputs:
+          targetPath: $(Build.ArtifactStagingDirectory)/security-reports
+          artifact: security-reports

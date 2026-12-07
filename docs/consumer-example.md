@@ -314,6 +314,54 @@ stages:
 
 ---
 
+## Analyse de sécurité (Trivy + Semgrep → DefectDojo)
+
+Non bloquante. Les résultats ne sont envoyés à DefectDojo que depuis la branche par défaut, jamais depuis une PR ;
+DefectDojo ouvre et ferme les tickets Jira du produit.
+
+Prérequis : le produit DefectDojo (même nom que `ddProduct`) et son engagement `ci` existent ;
+le projet ADO a un groupe de variables `defectdojo` (`DD_URL`, `DD_API_TOKEN` secret) autorisé pour le pipeline.
+
+Pipelines astro et dotnetcore :
+
+```yaml
+extends:
+  template: /azure-pipelines/pipelines/dotnetcore_pipeline.yml@templates
+  parameters:
+    enableSecurityScan: true
+    ddProduct: MonRepo
+    securityScanBranch: master   # main selon le repo
+```
+
+Pipeline maison : ajouter la ressource `templates` puis un stage
+
+```yaml
+  - stage: Security_Scan
+    dependsOn: []
+    jobs:
+      - template: /azure-pipelines/jobs/security_scan.yml@templates
+        parameters:
+          ddProduct: MonRepo
+```
+
+Images : chaque job ADO tourne sur un agent neuf, le job `security_scan` ne voit donc pas les images
+construites ailleurs. Les jobs `docker_build_push_insecure*.yml` les analysent eux-mêmes quand
+`ddProduct` leur est passé (automatique dans astro et dotnetcore avec `enableSecurityScan: true`) ;
+un pipeline maison appelle `/azure-pipelines/steps/security_scan_images.yml@templates` après son
+`docker build`, avec le groupe de variables `defectdojo` et le checkout de cicd-templates
+dans `$(Agent.BuildDirectory)/cicd-templates`.
+
+GitHub Actions : secrets `DD_URL` et `DD_API_TOKEN`, puis
+
+```yaml
+      - uses: actions/checkout@v4
+      - uses: jstrullu/cicd-templates/github-actions/actions/security-scan@master
+        with:
+          dd-product: mon-repo
+          dd-url: ${{ secrets.DD_URL }}
+          dd-api-token: ${{ secrets.DD_API_TOKEN }}
+```
+
 ## GitLab CI Example
 
 **Status: early / structurally verified only, not yet run against a real GitLab runner** (no GitLab account/runner available at the time of writing — see CICD-2 through CICD-5, and CICD-21 for versioning). .NET build + test + versioning/finalization only; Docker and deploy remain separate future tickets.
