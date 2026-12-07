@@ -49,6 +49,13 @@ run normal SCAN_IMAGES="ghcr.io/x/backend:1 ghcr.io/x/frontend@sha256:abc"
 call_has trivy-image-backend "verified=true" && call_has trivy-image-frontend "verified=true" && call_has trivy-image-backend-sans-correctif "verified=false" \
   && [ "$(calls)" = 7 ] && ok "one test title per image" || ko "one test title per image (got $(calls))"
 
+# Chemins relatifs au repo dans DefectDojo : un chemin absolu de l'agent (/azp/_work/1/s/…) change
+# d'un agent à l'autre, et DefectDojo fermerait puis recréerait les failles (et leurs tickets).
+SRC_DIR=$(mktemp -d); SG_LOG=$(mktemp)
+RUN_SRC=$SRC_DIR run normal FAKE_SEMGREP_LOG="$SG_LOG"
+[ "$(cat "$SG_LOG")" = "cwd=$SRC_DIR target=." ] && [ -s "$RUN_DIR/security-reports/semgrep.json" ] \
+  && ok "semgrep runs in source dir with relative paths" || ko "semgrep runs in source dir with relative paths ($(cat "$SG_LOG"))"
+
 RUN_SRC="" run normal SCAN_IMAGES="ghcr.io/x/backend:1"
 [ "$RUN_RC" = 0 ] && [ "$(calls)" = 2 ] && ! grep -qE "test_title=(trivy-fs|semgrep)" "$RUN_LOG" \
   && ok "images only leaves code tests untouched" || ko "images only leaves code tests untouched (got $(calls))"

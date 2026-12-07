@@ -22,6 +22,7 @@ SRC=$1
 OUT=${SCAN_OUTPUT_DIR:-./security-reports}
 ENGAGEMENT=${DD_ENGAGEMENT:-ci}
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)   # absolu : Semgrep tourne depuis le dossier source
 
 warn() {
   if [ -n "${TF_BUILD:-}" ]; then echo "##vso[task.logissue type=warning]$*"; else echo "::warning::$*"; fi
@@ -65,7 +66,9 @@ trivy_report() {
 if [ -n "$SRC" ]; then
   trivy_report trivy-fs fs --scanners vuln,secret,misconfig "$SRC"
 
-  if semgrep scan --config p/default --metrics off --json --output "$OUT/semgrep.json" "$SRC"; then
+  # Depuis le dossier source, cible « . » : chemins relatifs au repo, stables d'un agent à l'autre
+  # (sinon DefectDojo fermerait et recréerait les failles quand le dossier de travail change).
+  if (cd "$SRC" && semgrep scan --config p/default --metrics off --json --output "$OUT/semgrep.json" .); then
     upload "$OUT/semgrep.json" "Semgrep JSON Report" semgrep true
   else
     warn "Semgrep en échec : rapport non envoyé"
