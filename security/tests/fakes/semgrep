@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Faux semgrep pour scan-test.sh : copie la fixture dans --output.
-out=
-while [ $# -gt 0 ]; do case $1 in --output|-o) out=$2; shift;; esac; shift; done
+# Faux semgrep pour scan-test.sh : copie la fixture dans --output ; note le dossier courant et la cible.
+out= target=
+while [ $# -gt 0 ]; do case $1 in --output|-o) out=$2; shift;; --config|--metrics) shift;; scan|--json) ;; *) target=$1;; esac; shift; done
+[ -n "${FAKE_SEMGREP_LOG:-}" ] && echo "cwd=$PWD target=$target" >> "$FAKE_SEMGREP_LOG"
 cp "$FAKE_FIXTURES/semgrep.json" "$out"
