@@ -12,3 +12,6 @@ Thumbs.db
 .env
 .env.*
 scripts/__pycache__/
+
+# Python
+__pycache__/
