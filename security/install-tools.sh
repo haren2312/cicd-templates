@@ -16,7 +16,8 @@ if ! python3 -m pip --version >/dev/null 2>&1; then
   curl -sfL https://bootstrap.pypa.io/get-pip.py | python3 - --user --quiet --break-system-packages
 fi
 python3 -m pip install --user --quiet --break-system-packages "semgrep==$SEMGREP_VERSION"
-ln -sf "$(python3 -m site --user-base)/bin/semgrep" "$BIN/semgrep"
+# semgrep relance pysemgrep par le PATH : les deux doivent être dans <dossier-bin>
+for cmd in semgrep pysemgrep; do ln -sf "$(python3 -m site --user-base)/bin/$cmd" "$BIN/$cmd"; done
 
 "$BIN/trivy" --version | head -1
-"$BIN/semgrep" --version
+PATH="$BIN:$PATH" semgrep --version
